@@ -355,11 +355,28 @@ class OpenFeatureClient implements Client, LoggerAwareInterface
                 $mergedContext,
             );
 
-            if (!$resolutionDetails->getError() && !ValueTypeValidator::is($flagValueType, $resolutionDetails->getValue())) {
+            $resolutionError = $resolutionDetails->getError();
+
+            if ($resolutionError === null && !ValueTypeValidator::is($flagValueType, $resolutionDetails->getValue())) {
                 throw new InvalidResolutionValueError($flagValueType);
             }
 
-            $details = EvaluationDetailsFactory::fromResolution($flagKey, $resolutionDetails);
+            if ($resolutionError !== null) {
+                // -----------------
+                // Requirement 1.4.9
+                // -----------------
+                // When the provider reports an error, the value it returned is untrusted
+                // (it may be missing or of the wrong type), so the default value is used.
+                $details = (new EvaluationDetailsBuilder())
+                                ->withFlagKey($flagKey)
+                                ->withValue($defaultValue)
+                                ->withReason($resolutionDetails->getReason() ?? Reason::ERROR)
+                                ->withError($resolutionError)
+                                ->withMetadata($resolutionDetails->getMetadata())
+                                ->build();
+            } else {
+                $details = EvaluationDetailsFactory::fromResolution($flagKey, $resolutionDetails);
+            }
 
             $hookExecutor->afterHooks($flagValueType, $hookContext, $resolutionDetails, $mergedRemainingHooks, $hookHints);
         } catch (Throwable $err) {
