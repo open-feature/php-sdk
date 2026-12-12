@@ -61,16 +61,28 @@ composer require open-feature/sdk
 
 ### Usage
 
+The example below uses the [flagd provider](https://github.com/open-feature/php-sdk-contrib/tree/main/providers/Flagd), which needs PSR-18/PSR-17 HTTP implementations (Guzzle here):
+
+```shell
+composer require open-feature/flagd-provider guzzlehttp/guzzle
+```
+
 ```php
+use GuzzleHttp\Client;
+use GuzzleHttp\Psr7\HttpFactory;
 use OpenFeature\OpenFeatureAPI;
 use OpenFeature\Providers\Flagd\FlagdProvider;
+use OpenFeature\Providers\Flagd\config\HttpConfig;
 
 function example()
 {
     $api = OpenFeatureAPI::getInstance();
     
     // configure a provider
-    $api->setProvider(new FlagdProvider());
+    $httpFactory = new HttpFactory();
+    $api->setProvider(new FlagdProvider([
+        'httpConfig' => new HttpConfig(new Client(), $httpFactory, $httpFactory),
+    ]));
 
     // create a client
     $client = $api->getClient();
@@ -79,6 +91,8 @@ function example()
     $client->getBooleanValue('v2_enabled', false);
 }
 ```
+
+For a complete walkthrough, see the [PHP getting started tutorial](https://openfeature.dev/docs/tutorials/getting-started/php).
 
 #### Extended Example
 
