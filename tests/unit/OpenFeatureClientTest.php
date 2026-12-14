@@ -582,6 +582,49 @@ class OpenFeatureClientTest extends TestCase
     }
 
     /**
+     * Flag metadata reported by the provider must be carried over to the details
+     * even when the resolution reports an error.
+     */
+    public function testClientDetailsKeepFlagMetadataWhenProviderReportsError(): void
+    {
+        $api = APITestHelper::new();
+        $client = new OpenFeatureClient($api, 'test-name', 'test-version');
+
+        $expectedMetadata = ['team' => 'core', 'version' => 2];
+
+        $mockProvider = $this->getDefaultMockProvider();
+        $mockProvider->shouldReceive('resolveBooleanValue')
+            ->andReturns((new ResolutionDetailsBuilder())->withError(new ResolutionError(ErrorCode::PARSE_ERROR()))->withMetadata($expectedMetadata)->build());
+
+        $api->setProvider($mockProvider);
+
+        $actualDetails = $client->getBooleanDetails('flagKey', false);
+
+        $this->assertSame($expectedMetadata, $actualDetails->getMetadata());
+    }
+
+    /**
+     * The variant belongs to the value discarded in favor of the default value,
+     * so it must not be set on the details when the resolution reports an error.
+     */
+    public function testClientDetailsDoNotHaveVariantWhenProviderReportsError(): void
+    {
+        $api = APITestHelper::new();
+        $client = new OpenFeatureClient($api, 'test-name', 'test-version');
+
+        $mockProvider = $this->getDefaultMockProvider();
+        $mockProvider->shouldReceive('resolveBooleanValue')
+            ->andReturns((new ResolutionDetailsBuilder())->withValue(true)->withVariant('on')->withError(new ResolutionError(ErrorCode::PARSE_ERROR()))->build());
+
+        $api->setProvider($mockProvider);
+
+        $actualDetails = $client->getBooleanDetails('flagKey', false);
+
+        $this->assertFalse($actualDetails->getValue());
+        $this->assertNull($actualDetails->getVariant());
+    }
+
+    /**
      * -----------------
      * Requirement 1.4.9
      * -----------------
