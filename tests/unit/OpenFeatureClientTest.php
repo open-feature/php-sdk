@@ -17,6 +17,7 @@ use OpenFeature\implementation\errors\FlagValueTypeError;
 use OpenFeature\implementation\flags\Attributes;
 use OpenFeature\implementation\flags\EvaluationContext;
 use OpenFeature\implementation\flags\EvaluationOptions;
+use OpenFeature\implementation\provider\Reason;
 use OpenFeature\implementation\provider\ResolutionDetailsBuilder;
 use OpenFeature\implementation\provider\ResolutionDetailsFactory;
 use OpenFeature\implementation\provider\ResolutionError;
@@ -529,6 +530,98 @@ class OpenFeatureClientTest extends TestCase
         $actualDetails = $client->getBooleanDetails('flagKey', false);
 
         $this->assertEquals($expectedReason, $actualDetails->getReason());
+    }
+
+    /**
+     * -----------------
+     * Requirement 1.4.9
+     * -----------------
+     * A provider reporting an error alongside a value of the wrong type must not cause
+     * the typed value accessor to throw; the default value must be returned instead.
+     */
+    public function testClientReturnsDefaultValueWhenProviderReportsErrorWithMistypedValue(): void
+    {
+        $api = APITestHelper::new();
+        $client = new OpenFeatureClient($api, 'test-name', 'test-version');
+
+        $mockProvider = $this->getDefaultMockProvider();
+        $mockProvider->shouldReceive('resolveBooleanValue')
+            ->andReturns((new ResolutionDetailsBuilder())->withValue('not-a-bool')->withError(new ResolutionError(ErrorCode::PARSE_ERROR()))->build());
+
+        $api->setProvider($mockProvider);
+
+        $this->assertFalse($client->getBooleanValue('flagKey', false));
+
+        $actualDetails = $client->getBooleanDetails('flagKey', false);
+        $this->assertFalse($actualDetails->getValue());
+        $this->assertEquals(Reason::ERROR, $actualDetails->getReason());
+        $this->assertEquals(ErrorCode::PARSE_ERROR(), $actualDetails->getError()?->getResolutionErrorCode());
+    }
+
+    /**
+     * -----------------
+     * Requirement 1.4.9
+     * -----------------
+     * A provider reporting an error without a value must yield the default value in the details.
+     */
+    public function testClientDetailsContainDefaultValueWhenProviderReportsErrorWithoutValue(): void
+    {
+        $api = APITestHelper::new();
+        $client = new OpenFeatureClient($api, 'test-name', 'test-version');
+
+        $mockProvider = $this->getDefaultMockProvider();
+        $mockProvider->shouldReceive('resolveIntegerValue')
+            ->andReturns((new ResolutionDetailsBuilder())->withError(new ResolutionError(ErrorCode::FLAG_NOT_FOUND()))->build());
+
+        $api->setProvider($mockProvider);
+
+        $actualDetails = $client->getIntegerDetails('flagKey', 42);
+
+        $this->assertSame(42, $actualDetails->getValue());
+        $this->assertEquals(Reason::ERROR, $actualDetails->getReason());
+    }
+
+    /**
+     * Flag metadata reported by the provider must be carried over to the details
+     * even when the resolution reports an error.
+     */
+    public function testClientDetailsKeepFlagMetadataWhenProviderReportsError(): void
+    {
+        $api = APITestHelper::new();
+        $client = new OpenFeatureClient($api, 'test-name', 'test-version');
+
+        $expectedMetadata = ['team' => 'core', 'version' => 2];
+
+        $mockProvider = $this->getDefaultMockProvider();
+        $mockProvider->shouldReceive('resolveBooleanValue')
+            ->andReturns((new ResolutionDetailsBuilder())->withError(new ResolutionError(ErrorCode::PARSE_ERROR()))->withMetadata($expectedMetadata)->build());
+
+        $api->setProvider($mockProvider);
+
+        $actualDetails = $client->getBooleanDetails('flagKey', false);
+
+        $this->assertSame($expectedMetadata, $actualDetails->getMetadata());
+    }
+
+    /**
+     * The variant belongs to the value discarded in favor of the default value,
+     * so it must not be set on the details when the resolution reports an error.
+     */
+    public function testClientDetailsDoNotHaveVariantWhenProviderReportsError(): void
+    {
+        $api = APITestHelper::new();
+        $client = new OpenFeatureClient($api, 'test-name', 'test-version');
+
+        $mockProvider = $this->getDefaultMockProvider();
+        $mockProvider->shouldReceive('resolveBooleanValue')
+            ->andReturns((new ResolutionDetailsBuilder())->withValue(true)->withVariant('on')->withError(new ResolutionError(ErrorCode::PARSE_ERROR()))->build());
+
+        $api->setProvider($mockProvider);
+
+        $actualDetails = $client->getBooleanDetails('flagKey', false);
+
+        $this->assertFalse($actualDetails->getValue());
+        $this->assertNull($actualDetails->getVariant());
     }
 
     /**
