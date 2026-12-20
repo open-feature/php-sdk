@@ -1,5 +1,30 @@
 # Changelog
 
+## [2.4.1](https://github.com/open-feature/php-sdk/compare/2.4.0...2.4.1) (2026-12-20)
+
+
+### 🐛 Bug Fixes
+
+* remove pull_request_target and set permissions ([#206](https://github.com/open-feature/php-sdk/issues/206)) ([ac62428](https://github.com/open-feature/php-sdk/commit/ac624281049c44f361dd6de8c84e84071d715cc2))
+
+
+### 🧹 Chore
+
+* cleanup stale nix dev env and finish deprecating PHP 8.0 ([#203](https://github.com/open-feature/php-sdk/issues/203))s ([acfe7bb](https://github.com/open-feature/php-sdk/commit/acfe7bb2bece2fbf991c485f0c38bfdde11da424))
+* **deps:** pin open-feature/.github action to bf6b60b ([#210](https://github.com/open-feature/php-sdk/issues/210)) ([8f64537](https://github.com/open-feature/php-sdk/commit/8f64537fc2af2e69faa796b19a1537e60541e2a5))
+* **deps:** update amannn/action-semantic-pull-request action to v6.1.2 ([#202](https://github.com/open-feature/php-sdk/issues/202)) ([8728719](https://github.com/open-feature/php-sdk/commit/8728719efc31832cc913c3597416cbbbb9c744ea))
+* **deps:** update amannn/action-semantic-pull-request action to v6.1.3 ([#207](https://github.com/open-feature/php-sdk/issues/207)) ([8fe4bea](https://github.com/open-feature/php-sdk/commit/8fe4beae22caf56668998836bee23aa0c21b10c5))
+* **deps:** update amannn/action-semantic-pull-request action to v6.1.4 ([#208](https://github.com/open-feature/php-sdk/issues/208)) ([e0cf1e7](https://github.com/open-feature/php-sdk/commit/e0cf1e7a3e16b5f86adb2621a01fcb7c58ab0db7))
+* **deps:** update dependency php to v8.5.12 ([#197](https://github.com/open-feature/php-sdk/issues/197)) ([895cf98](https://github.com/open-feature/php-sdk/commit/895cf98ad82ffe9f1ddf0b548b852c687a8ed0b0))
+* **deps:** update googleapis/release-please-action action to v5.0.2 ([#213](https://github.com/open-feature/php-sdk/issues/213)) ([00ae356](https://github.com/open-feature/php-sdk/commit/00ae3568e0890fdf937601fd46c03ea8d9650da6))
+* **deps:** update shivammathur/setup-php action to v2.41.0 ([#215](https://github.com/open-feature/php-sdk/issues/215)) ([78fe964](https://github.com/open-feature/php-sdk/commit/78fe96412b323bf383f56ada04554b58c47521bc))
+* use sdk-php-maintainers team in CODEOWNERS ([#199](https://github.com/open-feature/php-sdk/issues/199)) ([ca0a8d2](https://github.com/open-feature/php-sdk/commit/ca0a8d2670fcdd60faf50005335cb22a72e7f0f3))
+
+
+### 📚 Documentation
+
+* fix quick start FlagdProvider example ([#212](https://github.com/open-feature/php-sdk/issues/212)) ([4c3594f](https://github.com/open-feature/php-sdk/commit/4c3594f6e8bf15ed50be5fd0749e95070bcd5c84))
+
 ## [2.4.0](https://github.com/open-feature/php-sdk/compare/2.3.0...2.4.0) (2026-10-11)
 
 
