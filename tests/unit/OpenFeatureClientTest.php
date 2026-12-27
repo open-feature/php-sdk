@@ -907,55 +907,38 @@ class OpenFeatureClientTest extends TestCase
      */
     public function testBeforeHookReturnedEvaluationContextMustBePassedToSubsequentHooks(): void
     {
-        /** @var Mockery\MockInterface|Hook $firstMockHook */
-        $firstMockHook = $this->mockery(TestHook::class)->makePartial();
-        $firstMockHook->shouldReceive('supportsFlagValueType')->andReturns(true);
-        $firstMockHook->shouldReceive('before')->andReturnUsing(function (HookContext $context) {
-            $customFields = $context->getEvaluationContext()->getAttributes();
+        // What each before hook saw is recorded and asserted after the evaluation: an assertion
+        // failing inside a hook is caught by the client and turned into the default value.
+        $seen = [];
+        $makeHook = function (string $name) use (&$seen): Hook {
+            /** @var Mockery\MockInterface|Hook $mockHook */
+            $mockHook = $this->mockery(TestHook::class)->makePartial();
+            $mockHook->shouldReceive('supportsFlagValueType')->andReturns(true);
+            $mockHook->shouldReceive('before')->andReturnUsing(function (HookContext $context) use (&$seen, $name) {
+                $seen[$name] = $context->getEvaluationContext()->getAttributes()->toArray();
 
-            $this->assertEquals('initialValue', $customFields->get('initialKey'));
-            $this->assertEquals(null, $customFields->get('hook1'));
-            $this->assertEquals(null, $customFields->get('hook2'));
+                return new EvaluationContext(null, new Attributes([$name => $name, 'shared' => $name]));
+            });
 
-            return new EvaluationContext(null, new Attributes(['hook1' => 'hook1']));
-        });
-
-        /** @var Mockery\MockInterface|Hook $secondMockHook */
-        $secondMockHook = $this->mockery(TestHook::class)->makePartial();
-        $secondMockHook->shouldReceive('supportsFlagValueType')->andReturns(true);
-        $secondMockHook->shouldReceive('before')->andReturnUsing(function (HookContext $context) {
-            $customFields = $context->getEvaluationContext()->getAttributes();
-
-            $this->assertEquals('initialValue', $customFields->get('initialKey'));
-            $this->assertEquals('hook1', $customFields->get('hook1'));
-            $this->assertEquals(null, $customFields->get('hook2'));
-
-            return new EvaluationContext(null, new Attributes(['hook2' => 'hook2']));
-        });
-
-        /** @var Mockery\MockInterface|Hook $thirdMockHook */
-        $thirdMockHook = $this->mockery(TestHook::class)->makePartial();
-        $thirdMockHook->shouldReceive('supportsFlagValueType')->andReturns(true);
-        $thirdMockHook->shouldReceive('before')->andReturnUsing(function (HookContext $context) {
-            $customFields = $context->getEvaluationContext()->getAttributes();
-
-            $this->assertEquals('initialValue', $customFields->get('initialKey'));
-            $this->assertEquals('hook1', $customFields->get('hook1'));
-            $this->assertEquals('hook2', $customFields->get('hook2'));
-
-            return new EvaluationContext(null, new Attributes(['hook3' => 'hook3']));
-        });
+            return $mockHook;
+        };
 
         $api = APITestHelper::new();
         $client = new OpenFeatureClient($api, 'name', 'version');
 
         $evaluationContext = new EvaluationContext(null, new Attributes([
             'initialKey' => 'initialValue',
+            'shared' => 'initialValue',
         ]));
 
-        $actualValue = $client->getBooleanValue('key', false, $evaluationContext, new EvaluationOptions([$firstMockHook, $secondMockHook, $thirdMockHook]));
+        $details = $client->getBooleanDetails('key', false, $evaluationContext, new EvaluationOptions([$makeHook('hook1'), $makeHook('hook2'), $makeHook('hook3')]));
 
-        $this->assertEquals($actualValue, false);
+        $this->assertNull($details->getError());
+        $this->assertEquals([
+            'hook1' => ['initialKey' => 'initialValue', 'shared' => 'initialValue'],
+            'hook2' => ['initialKey' => 'initialValue', 'shared' => 'hook1', 'hook1' => 'hook1'],
+            'hook3' => ['initialKey' => 'initialValue', 'shared' => 'hook2', 'hook1' => 'hook1', 'hook2' => 'hook2'],
+        ], $seen);
     }
 
     /**
