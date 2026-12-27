@@ -38,13 +38,27 @@ class HookExecutor implements LoggerAwareInterface
     public function beforeHooks(string $type, HookContext $hookContext, array $mergedHooks, HookHintsInterface $hints): ?EvaluationContext
     {
         $additionalContext = new MutableEvaluationContext();
+        $currentHookContext = $hookContext;
 
         foreach ($mergedHooks as $hook) {
             if ($hook->supportsFlagValueType($type)) {
-                $additionalContext = FlagsEvaluationContext::merge(
-                    $additionalContext,
-                    $this->executeHookUnsafe(fn () => $hook->before($hookContext, $hints)),
-                );
+                $returnedContext = $this->executeHookUnsafe(fn () => $hook->before($currentHookContext, $hints));
+
+                if ($returnedContext === null) {
+                    continue;
+                }
+
+                $additionalContext = FlagsEvaluationContext::merge($additionalContext, $returnedContext);
+
+                // Requirement 4.3.4: subsequent before hooks see the context returned so far
+                $currentHookContext = (new HookContextBuilder())
+                    ->withFlagKey($hookContext->getFlagKey())
+                    ->withType($hookContext->getType())
+                    ->withDefaultValue($hookContext->getDefaultValue())
+                    ->withEvaluationContext(FlagsEvaluationContext::merge($hookContext->getEvaluationContext(), $additionalContext))
+                    ->withClientMetadata($hookContext->getClientMetadata())
+                    ->withProviderMetadata($hookContext->getProviderMetadata())
+                    ->build();
             }
         }
 
